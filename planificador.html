@@ -1,0 +1,1020 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Planificación de Misión Diaria: App Multiplataforma</title>
+    <!-- Carga de Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Carga de Chart.js para los gráficos -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+    <!-- Carga de la fuente Montserrat de Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        /* Aplicar la fuente Montserrat a todo el cuerpo */
+        body {
+            font-family: 'Montserrat', sans-serif;
+            background-color: #F0F4F8; /* Azul muy claro / Gris claro */
+            color: #374151; /* Gray-700 */
+        }
+        .text-primary-cian { color: #06B6D4; } /* Cian-500 */
+        .bg-primary-cian-dark { background-color: #0E7490; } /* Cian-700 */
+        .text-accent-orange { color: #F97316; } /* Naranja-600 */
+        .border-primary-cian { border-color: #06B6D4; }
+        .bg-card { background-color: #FFFFFF; } 
+
+        .card-shadow {
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.05), 0 4px 6px -2px rgba(0, 0, 0, 0.02);
+        }
+
+        .chart-container {
+            position: relative;
+            width: 100%;
+            height: 300px; 
+            margin-left: auto;
+            margin-right: auto;
+        }
+        
+        /* Estilo para tachar las tareas completadas */
+        .task-checkbox:checked + .task-label {
+            text-decoration: line-through;
+            color: #9CA3AF; /* gray-400 */
+        }
+
+        /* Estilo para el indicador de carga */
+        #loading-indicator {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(255, 255, 255, 0.8);
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            /* Control de transición en JS/Tailwind: transition-opacity duration-300 */
+        }
+        .spinner {
+            border: 4px solid rgba(0, 0, 0, 0.1);
+            border-top: 4px solid #06B6D4;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Ajustes para móvil: Reducir padding de las pestañas en móvil */
+        @media (max-width: 640px) {
+            .nav-button {
+                padding-left: 0.5rem;
+                padding-right: 0.5rem;
+                font-size: 0.75rem; /* text-xs */
+            }
+        }
+    </style>
+</head>
+<body class="font-montserrat text-gray-700">
+
+    <!-- Indicador de Carga: Controlado por JS con opacidad y display -->
+    <div id="loading-indicator" class="opacity-100 transition-opacity duration-300" style="display: flex;">
+        <div class="text-center">
+            <div class="spinner mb-2"></div>
+            <p class="text-primary-cian font-semibold">Iniciando protocolo de conexión...</p>
+        </div>
+    </div>
+
+    <header class="bg-primary-cian-dark shadow-xl sticky top-0 z-10 border-b border-cyan-800">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col md:flex-row justify-between items-center">
+            <!-- Título Actualizado: Planificación de Misión Diaria -->
+            <h1 class="text-3xl font-extrabold text-white flex items-center gap-2 tracking-wider">
+                PLANIFICACIÓN DE MISIÓN
+                <span class="text-accent-orange">DIARIA</span> 🎯
+            </h1>
+            <div id="user-id-display" class="text-xs text-cyan-200 mt-2 md:mt-0 font-semibold p-1 bg-cyan-900 rounded-lg">
+                Estado: Inicializando...
+            </div>
+        </div>
+    </header>
+
+    <nav id="main-nav" class="bg-primary-cian-dark shadow-inner">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex space-x-2 sm:space-x-4 overflow-x-auto whitespace-nowrap">
+                <!-- Pestaña 1: Estadísticas Semanales -->
+                <button data-target="resumen" class="nav-button py-3 px-3 text-sm font-semibold border-b-4 transition duration-200 ease-in-out">
+                    Estadísticas Semanales
+                </button>
+                <!-- Pestaña 2: Registro de Bitácora -->
+                <button data-target="diario" class="nav-button py-3 px-3 text-sm font-semibold border-b-4 transition duration-200 ease-in-out">
+                    Registro de Bitácora
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        
+        <!-- Vista 1: Estadísticas Semanales (Dashboard) -->
+        <section id="resumen" class="content-view active-view space-y-10">
+            <h2 class="text-3xl font-bold text-primary-cian mb-6 border-b-2 border-accent-orange pb-2">ESTADÍSTICAS SEMANALES</h2>
+            
+            <!-- TARJETAS DE KPIS GAMIFICADOS -->
+            <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
+                
+                <!-- KPI 1: Progreso Objetivo Principal -->
+                <div class="bg-card p-4 sm:p-6 rounded-xl card-shadow border-l-8 border-primary-cian transform hover:scale-[1.02] transition duration-300">
+                    <p class="text-xs font-bold text-gray-500">Volumen: Progreso</p>
+                    <p id="kpi-twister-actual" class="text-2xl sm:text-4xl font-extrabold text-cyan-800 mt-2">0</p>
+                    <div class="flex justify-between items-center text-[10px] sm:text-xs mt-3">
+                        <p class="text-gray-500">Meta: <span id="kpi-twister-goal" class="font-semibold">2,300</span></p>
+                        <p id="kpi-twister-compliance" class="font-bold text-primary-cian">0.0%</p>
+                    </div>
+                </div>
+
+                <!-- KPI 2: Horas de Trabajo -->
+                <div class="bg-card p-4 sm:p-6 rounded-xl card-shadow border-l-8 border-accent-orange transform hover:scale-[1.02] transition duration-300">
+                    <p class="text-xs font-bold text-gray-500">Tiempo de Trabajo</p>
+                    <p id="kpi-hours-actual" class="text-2xl sm:text-4xl font-extrabold text-cyan-800 mt-2">0.0h</p>
+                    <div class="flex justify-between items-center text-[10px] sm:text-xs mt-3">
+                        <p class="text-gray-500">Objetivo: <span id="kpi-hours-goal" class="font-semibold">52.0h</span></p>
+                        <p class="font-bold text-accent-orange">ESFUERZO</p>
+                    </div>
+                </div>
+
+                <!-- KPI 3: Micro-Disciplina -->
+                <div class="bg-card p-4 sm:p-6 rounded-xl card-shadow border-l-8 border-green-500 transform hover:scale-[1.02] transition duration-300">
+                    <p class="text-xs font-bold text-gray-500">Mente & Cuerpo</p>
+                    <p id="kpi-mindset-compliance" class="text-2xl sm:text-4xl font-extrabold text-cyan-800 mt-2">0%</p>
+                    <div class="flex justify-between items-center text-[10px] sm:text-xs mt-3">
+                        <p class="text-gray-500">Misión Secundaria</p>
+                        <p class="font-bold text-green-500">DISCIPLINA</p>
+                    </div>
+                </div>
+
+                <!-- KPI 4: Streak/Días Cumplidos -->
+                <div class="bg-card p-4 sm:p-6 rounded-xl card-shadow border-l-8 border-pink-500 transform hover:scale-[1.02] transition duration-300 hidden md:block">
+                    <p class="text-xs font-bold text-gray-500">Racha de Éxito</p>
+                    <p id="kpi-streak" class="text-2xl sm:text-4xl font-extrabold text-cyan-800 mt-2">0 Días</p>
+                    <div class="flex justify-between items-center text-[10px] sm:text-xs mt-3">
+                        <p class="text-gray-500">Días con Meta Principal Completada</p>
+                        <p class="font-bold text-pink-500">STREAK</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Gráficos de Cumplimiento -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-8 pt-4">
+                
+                <!-- Gráfico 1: Horas vs. Real (Gamificado) -->
+                <div class="bg-card p-4 sm:p-6 rounded-xl card-shadow">
+                    <h3 class="text-xl font-bold text-cyan-700 mb-4 border-b pb-2 border-gray-200">1. Mapeo de Tiempo de Trabajo (Cloud)</h3>
+                    <div class="chart-container">
+                        <canvas id="complianceChart"></canvas>
+                    </div>
+                    <p class="text-xs text-gray-500 mt-4 text-center">Horas de Estudio vs. Trabajo (Planificado vs. Real).</p>
+                </div>
+
+                <!-- Gráfico 2: Micro-Disciplina (Radar) -->
+                <div class="bg-card p-4 sm:p-6 rounded-xl card-shadow">
+                    <h3 class="text-xl font-bold text-cyan-700 mb-4 border-b pb-2 border-gray-200">2. Nivelación de Habilidades (Radar)</h3>
+                    <div class="chart-container">
+                        <canvas id="weeklyComplianceChart"></canvas>
+                    </div>
+                    <p class="text-xs text-gray-500 mt-4 text-center">Cumplimiento de tareas de soporte (Mente, Cuerpo, Trabajo).</p>
+                </div>
+            </div>
+
+            <div class="p-6 bg-cyan-50 rounded-xl border border-primary-cian card-shadow">
+                <h3 class="text-lg font-bold text-primary-cian">PROTOCOLO DE RENDIMIENTO</h3>
+                <p class="text-sm text-gray-600 mt-2">El éxito en la misión es un 30% estrategia y un 70% ejecución disciplinada. Usa el Registro de Bitácora para reportar tu estado mental inicial y tus resultados, manteniendo la Racha de Éxito.</p>
+            </div>
+
+        </section>
+
+        <!-- Vista 2: Registro de Bitácora -->
+        <section id="diario" class="content-view hidden">
+            <h2 class="text-3xl font-bold text-primary-cian mb-6 border-b-2 border-accent-orange pb-2">REGISTRO DE BITÁCORA: LOG DE MISIÓN</h2>
+            
+            <div id="day-tabs" class="flex flex-wrap gap-2 sm:gap-4 justify-center mb-8">
+                <!-- Los botones de los días se renderizan aquí -->
+            </div>
+
+            <div id="daily-plan-details" class="bg-card p-4 sm:p-6 rounded-xl card-shadow border border-gray-100">
+                <p class="text-center text-lg text-gray-500">Selecciona el día de la misión para empezar el registro.</p>
+            </div>
+            
+        </section>
+
+    </main>
+    
+    <!-- ****************************************************** -->
+    <!-- *********** SCRIPTS Y LÓGICA DE FUNCIONAMIENTO ********* -->
+    <!-- ****************************************************** -->
+
+    <script type="module">
+        // Importaciones de Firebase
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot, collection, setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Establecer nivel de log para depuración de Firestore
+        setLogLevel('debug');
+
+        // --- VARIABLES GLOBALES DE FIREBASE ---
+        let app;
+        let db;
+        let auth;
+        window.userId = null; 
+        
+        
+        // --- START USER CONFIGURATION SECTION ---
+        // ⚠️ CRITICAL SECURITY WARNING: 
+        // Hardcoding credentials here (especially apiKey) exposes them publicly in the browser source.
+        // Use this method ONLY for simple development and testing. 
+        // For security, it is highly recommended to use environment variables in production.
+        
+        // 1. CONFIGURACIÓN DE FIREBASE (Reemplaza los valores con tu propia configuración)
+        const firebaseConfig = {
+            apiKey: "AIzaSyBEcpeKHeVdXFeD3hyGQ8SGj31b9ixgylA", 
+            authDomain: "planificador-34fcc.firebaseapp.com",
+            projectId: "YOUR-PROJECT-ID-HERE",
+            storageBucket: "YOUR-STORAGE-BUCKET.appspot.com",
+            messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
+            appId: "YOUR_APP_ID", 
+            measurementId: "YOUR_MEASUREMENT_ID"
+        };
+        
+        // 2. TOKEN DE AUTENTICACIÓN INICIAL (token de autenticación personalizado, si lo tienes)
+        // Usa null si solo quieres iniciar sesión de forma anónima.
+        const initialAuthToken = null; 
+        
+        // 3. ID DE LA APLICACIÓN (Usado en rutas de Firestore para aislamiento de datos)
+        // Puedes cambiar 'default-app-id' a tu ID de artefacto o proyecto si lo deseas.
+        const appId = 'default-app-id';
+        // --- END USER CONFIGURATION SECTION ---
+
+        const COLLECTION_NAME = 'daily_logs'; 
+        // Almacenamiento local de los datos del listener de Firestore
+        let weeklyLogData = {}; 
+        let loaderTimeout = null; // Variable para el timeout de carga forzada
+        let activeDay = null; // Almacena el día actualmente seleccionado en la bitácora
+
+        // Muestra/Oculta el indicador de carga de forma robusta con fade out
+        function toggleLoading(show) {
+            const indicator = document.getElementById('loading-indicator');
+            if (indicator) {
+                if (show) {
+                    indicator.style.display = 'flex'; // Hacer visible
+                    // Usar requestAnimationFrame para garantizar que la transición se aplique
+                    requestAnimationFrame(() => {
+                        indicator.style.opacity = '1'; 
+                    });
+                    console.log("[LOADER] Estado: MOSTRANDO (TRUE)");
+                } else {
+                    // HIDE: Transición de opacidad a 0
+                    indicator.style.opacity = '0';
+                    
+                    // Ocultar por completo (display: none) después de que termine la transición (300ms)
+                    setTimeout(() => {
+                        // Comprobar la opacidad para evitar race conditions si el estado cambia rápidamente
+                        if (indicator.style.opacity === '0') { 
+                            indicator.style.display = 'none';
+                        }
+                        console.log("[LOADER] Estado: OCULTANDO (FALSE) - Debería desaparecer ahora.");
+                    }, 300); // 300ms coincide con la duración en CSS (transition-opacity duration-300)
+                }
+            } else {
+                 console.error("[LOADER] Elemento #loading-indicator no encontrado.");
+            }
+        }
+
+        // Función para limpiar el timeout y asegurar que el loader no se oculte tarde
+        function clearLoaderTimeout() {
+            if (loaderTimeout) {
+                console.log("[LOADER] Timeout de carga limpiado (Firebase se autenticó/falló a tiempo).");
+                clearTimeout(loaderTimeout);
+                loaderTimeout = null;
+            }
+        }
+        
+        // --- FUNCIÓN DE INICIALIZACIÓN DE FIREBASE ---
+        async function initializeFirebase() {
+            console.log("[INIT] 1. Comenzando initializeFirebase.");
+            console.log(`[INIT] Token de autenticación presente: ${!!initialAuthToken}.`);
+            toggleLoading(true); // Mostrar el spinner
+            const statusDisplay = document.getElementById('user-id-display');
+            
+            // 2. Iniciar el timeout de carga forzada (SOLUCIÓN DE FALLO)
+            loaderTimeout = setTimeout(() => {
+                if (loaderTimeout) { // Asegurarse de que no fue limpiado por Firebase
+                    console.warn("[INIT] 3. TIMEOUT FORZADO activado (5s). Ocultando loader.");
+                    statusDisplay.innerHTML = '<span class="text-red-300">Conexión Incompleta (Timeout 5s)</span>';
+                    toggleLoading(false); 
+                    loaderTimeout = null; 
+                }
+            }, 5000); // 5 segundos de espera máxima
+
+            if (Object.keys(firebaseConfig).length === 0 || !firebaseConfig.apiKey || firebaseConfig.apiKey.includes('YOUR_FIREBASE_API_KEY')) {
+                console.error("[INIT] ERROR: Configuración de Firebase incompleta o no editada.");
+                clearLoaderTimeout();
+                statusDisplay.innerHTML = '<span class="text-red-300">ERROR: Configuración Firebase Incompleta/Faltante.</span>';
+                toggleLoading(false); 
+                return;
+            }
+
+            try {
+                // 4. Inicialización de App y Servicios
+                app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+                window.db = db; 
+                statusDisplay.textContent = 'Estado: Servicios Inicializados...';
+
+                // 5. Intentar Autenticación (Custom Token o Anónimo)
+                try {
+                    console.log(`[AUTH] Intentando autenticación: ${initialAuthToken ? 'Custom Token' : 'Anónima'}.`);
+                    if (initialAuthToken) {
+                        await signInWithCustomToken(auth, initialAuthToken);
+                    } else {
+                        await signInAnonymously(auth);
+                    }
+                } catch (authError) {
+                    console.error("[AUTH] Error durante la autenticación:", authError);
+                    // Ocultar loader y limpiar timeout en caso de error de sign-in
+                    clearLoaderTimeout();
+                    toggleLoading(false);
+                    statusDisplay.innerHTML = `<span class="text-red-300">ERROR AUTH: ${authError.code || 'Desconocido'}</span>`;
+                    return; 
+                }
+                
+                // 6. Listener de Estado de Autenticación (CRÍTICO)
+                const unsubscribe = onAuthStateChanged(auth, (user) => {
+                    
+                    if (user) {
+                        window.userId = user.uid;
+                        statusDisplay.innerHTML = `
+                            Conectado | ID: <span class="text-accent-orange font-mono">${user.uid.substring(0, 10)}...</span>
+                        `;
+                        console.log(`[AUTH] 7. Autenticación exitosa. User ID disponible: ${user.uid}`);
+                        // Iniciar escucha de datos
+                        setupFirestoreListener(); 
+                    } else {
+                        window.userId = null;
+                        console.log(`[AUTH] 7. Autenticación fallida o usuario nulo.`);
+                        statusDisplay.innerHTML = '<span class="text-red-300">ERROR: Sesión no autenticada.</span>';
+                    }
+                    
+                    // 8. CRÍTICO: Limpiar timeout y ocultar loader SÍ O SÍ después del chequeo de estado
+                    clearLoaderTimeout(); 
+                    toggleLoading(false);
+                    unsubscribe(); 
+                });
+
+
+            } catch (error) {
+                console.error("[INIT] Error CRÍTICO al inicializar Firebase (fuera de Auth):", error);
+                // CRÍTICO: Limpiar timeout y ocultar loader SÍ O SÍ en caso de error de inicialización
+                clearLoaderTimeout();
+                toggleLoading(false); 
+                statusDisplay.innerHTML = `<span class="text-red-300">ERROR CRÍTICO: ${error.code || 'Desconocido'}</span>`;
+            }
+        }
+
+        // --- PATHS DE FIRESTORE ---
+
+        function getDocRef(dayName) {
+            // Asegúrate de que tanto db como userId estén disponibles antes de construir la referencia
+            if (!db || !window.userId) {
+                console.error("Firestore o userId no están disponibles.");
+                return null;
+            }
+            // Private path: /artifacts/{appId}/users/{userId}/daily_logs/{dateKey}
+            const dateKey = getDateKey(dayName);
+            if (!dateKey) return null;
+            const path = `artifacts/${appId}/users/${window.userId}/${COLLECTION_NAME}`;
+            return doc(db, path, dateKey);
+        }
+
+        // --- FUNCIONES DE FIREBASE PERSISTENCIA (GUARDADO) ---
+
+        async function saveDailyLog(dayName) {
+            const docRef = getDocRef(dayName);
+            if (!docRef) return;
+
+            const twistersInput = document.getElementById('input-twisters');
+            const hoursInput = document.getElementById('input-hours');
+            const mentalScoreSelect = document.getElementById('input-mental-score');
+            const complianceCheckbox = document.getElementById('input-compliance');
+            
+            // Validar que los inputs existen antes de acceder a su valor
+            if (!twistersInput || !hoursInput || !mentalScoreSelect || !complianceCheckbox) {
+                console.error("Elementos de formulario no encontrados para guardar el log.");
+                return;
+            }
+            
+            const twisters = parseInt(twistersInput.value) || 0;
+            const hours = parseFloat(hoursInput.value) || 0.0;
+            const mentalScore = parseInt(mentalScoreSelect.value, 10) || 0; 
+            const compliance = complianceCheckbox.checked;
+
+            const currentPlan = dailyPlans[dayName];
+            // Calcular el objetivo promedio de twisters para este día si es un rango (e.g., "240 - 300")
+            const twisterGoalValue = currentPlan.twisterGoal.split('-').map(t => parseInt(t.trim())).reduce((a, b) => a + b, 0) / (currentPlan.twisterGoal.includes('-') ? 2 : 1);
+
+            let taskCompletion = {};
+            // Recoger el estado actual de las tareas del día activo
+            document.querySelectorAll('#schedule-list input[type="checkbox"]').forEach(checkbox => {
+                taskCompletion[checkbox.id] = checkbox.checked;
+            });
+            
+            // Si ya hay datos en la nube, mantener los que no están en el formulario 
+            const existingLog = weeklyLogData[getDateKey(dayName)] || {};
+            
+            // Usar taskCompletion existente si no hay tareas marcadas en el formulario (debería tener la lista completa del día activo)
+            const existingTaskCompletion = existingLog.taskCompletion || {};
+
+            // Mergear: Las tareas del día activo sobrescriben las del día activo en la nube. Otras tareas de otros días no se tocan.
+            taskCompletion = { ...existingTaskCompletion, ...taskCompletion };
+
+
+            try {
+                const logData = {
+                    day: dayName,
+                    twistersPlayed: twisters,
+                    hoursPlayed: hours,
+                    mentalScore: mentalScore, 
+                    goalCompliance: compliance,
+                    twisterGoal: twisterGoalValue, 
+                    taskCompletion: taskCompletion, 
+                    timestamp: new Date().toISOString()
+                };
+
+                // setDoc con merge: true para no borrar otros campos del documento
+                await setDoc(docRef, logData, { merge: true });
+
+                const statusDiv = document.getElementById('save-status');
+                if (statusDiv) {
+                    statusDiv.textContent = `¡Bitácora guardada en la nube ${new Date().toLocaleTimeString()}! OK`;
+                    statusDiv.classList.remove('hidden', 'text-red-500');
+                    statusDiv.classList.add('text-green-500');
+                    setTimeout(() => { statusDiv.classList.add('hidden'); }, 3000);
+                }
+
+            } catch (error) {
+                console.error("Error al guardar el registro en Firestore:", error);
+                const statusDiv = document.getElementById('save-status');
+                if (statusDiv) {
+                    statusDiv.textContent = 'ERROR al guardar la Bitácora.';
+                    statusDiv.classList.remove('hidden', 'text-green-500');
+                    statusDiv.classList.add('text-red-500');
+                }
+            }
+        }
+
+        // Guarda el estado de una sola tarea
+        async function saveSingleTask(dayName, taskId, isChecked) {
+            const docRef = getDocRef(dayName);
+            if (!docRef) return;
+
+            try {
+                // Crear un objeto para hacer un merge específico en taskCompletion
+                const updatePath = `taskCompletion.${taskId}`;
+                await setDoc(docRef, { 
+                    [updatePath]: isChecked,
+                    timestamp: new Date().toISOString()
+                }, { merge: true });
+
+            } catch (error) {
+                console.error("Error al guardar la tarea única en Firestore:", error);
+            }
+        }
+
+        // --- LÓGICA DE FIREBASE SINCRONIZACIÓN (LECTURA) ---
+        
+        // Configura el listener principal para todo el registro semanal
+        function setupFirestoreListener() {
+            if (!db || !window.userId) {
+                // Esto solo debería ocurrir si onAuthStateChanged falló.
+                console.error("Intento de setupFirestoreListener sin db o userId. Sincronización de datos cancelada.");
+                document.getElementById('user-id-display').innerHTML = `<span class="text-red-300">ERROR: Sincronización no iniciada (Usuario desconocido)</span>`;
+                return;
+            }
+            
+            console.log("[SYNC] Iniciando listener de Firestore...");
+
+            const path = `artifacts/${appId}/users/${window.userId}/${COLLECTION_NAME}`;
+            const q = collection(db, path);
+            
+            // onSnapshot es la clave para la sincronización en tiempo real (móvil y PC)
+            onSnapshot(q, (snapshot) => {
+                // LÓGICA DE ÉXITO
+                weeklyLogData = {};
+                snapshot.forEach((doc) => {
+                    weeklyLogData[doc.id] = doc.data();
+                });
+                
+                console.log(`[SYNC] Datos recibidos: ${snapshot.size} documentos.`);
+                
+                // 1. Actualizar la vista de dashboard
+                updateDashboardKPIs(); 
+                
+                // 2. Si la vista activa es el diario Y hay un día seleccionado, forzar la recarga de los datos de ESE día
+                const activeView = document.querySelector('.active-view');
+                if (activeView && activeView.id === 'diario' && activeDay) {
+                    // Si el día activo existe, recargamos la interfaz con los nuevos datos
+                    loadDailyLog(activeDay);
+                }
+                
+            }, (error) => {
+                // LÓGICA DE FALLO (Si el listener falla o no puede acceder)
+                console.error("[SYNC] Error al escuchar la colección Firestore:", error);
+                document.getElementById('user-id-display').innerHTML = `<span class="text-red-300">ERROR SYNC: Revise Permisos (${error.code || 'Desconocido'})</span>`;
+            });
+        }
+
+        // Actualiza los campos del formulario diario con los datos del cache (weeklyLogData)
+        function loadDailyLog(dayName) {
+            const dateKey = getDateKey(dayName);
+            const data = weeklyLogData[dateKey];
+
+            const twistersInput = document.getElementById('input-twisters');
+            const hoursInput = document.getElementById('input-hours');
+            const mentalScoreSelect = document.getElementById('input-mental-score'); 
+            const complianceCheckbox = document.getElementById('input-compliance');
+            const goalComplianceText = document.getElementById('goal-compliance-text');
+            const scheduleList = document.getElementById('schedule-list');
+            
+            if (!twistersInput || !hoursInput || !mentalScoreSelect || !complianceCheckbox || !goalComplianceText || !scheduleList) return; 
+
+            if (data) {
+                twistersInput.value = data.twistersPlayed || '';
+                hoursInput.value = data.hoursPlayed || '';
+                mentalScoreSelect.value = data.mentalScore || ''; 
+                complianceCheckbox.checked = !!data.goalCompliance;
+                
+                goalComplianceText.textContent = data.goalCompliance ? 'MISIÓN CUMPLIDA (✅)' : 'EN VUELO... (⏳)';
+                goalComplianceText.className = `font-semibold text-sm transition-colors ${data.goalCompliance ? 'text-green-500' : 'text-orange-500'}`;
+
+                updateMentalGuidance(data.mentalScore || '');
+
+                const completionData = data.taskCompletion || {};
+                
+                // Iterar sobre las tareas REALES que están actualmente en el DOM (en #schedule-list)
+                scheduleList.querySelectorAll('input[type="checkbox"]').forEach(checkbox => {
+                    // El ID de la tarea es la clave en Firestore (ej: t1, t2)
+                    const taskId = checkbox.id;
+                    
+                    if (completionData.hasOwnProperty(taskId)) {
+                        // Si la tarea tiene un registro en la nube, usarlo.
+                        checkbox.checked = !!completionData[taskId];
+                    } else {
+                        // Si la tarea no tiene un registro en la nube, se queda como no marcada por defecto.
+                        checkbox.checked = false; 
+                    }
+                });
+
+            } else {
+                // Reiniciar si no hay datos en la nube
+                twistersInput.value = '';
+                hoursInput.value = '';
+                mentalScoreSelect.value = ''; 
+                updateMentalGuidance(''); 
+                complianceCheckbox.checked = false;
+                goalComplianceText.textContent = 'SIN DATOS';
+                goalComplianceText.className = 'font-semibold text-sm text-gray-500';
+
+                // Reiniciar las casillas de verificación
+                scheduleList.querySelectorAll('input[type="checkbox"]').forEach(checkbox => {
+                    checkbox.checked = false;
+                });
+            }
+        }
+
+
+        // --- LÓGICA DE CÁLCULO DE KPIS (Usando weeklyLogData) ---
+
+        let weeklyComplianceChart;
+        let complianceChart;
+        
+        // Constantes del plan (fuente de verdad para los objetivos)
+        const totalStudyPlanned = 11.5;
+        const totalGrindPlanned = 40.5;
+        const totalHoursGoal = (totalStudyPlanned + totalGrindPlanned);
+        const totalTwisterGoal = 2300; 
+
+        function updateDashboardKPIs() {
+            
+            let totalTwistersPlayed = 0;
+            let totalHoursPlayed = 0;
+            let daysComplied = 0;
+
+            let mindTotal = 0, mindCompleted = 0;
+            let fitTotal = 0, fitCompleted = 0;
+            let workTotal = 0, workCompleted = 0;
+            let studyActual = 0.0;
+            let grindActual = 0.0;
+
+            WEEK_DAYS.forEach(dayName => {
+                const dateKey = getDateKey(dayName);
+                const data = weeklyLogData[dateKey];
+
+                if (data) {
+                    // Agregación para KPIs (Twisters, Horas, Días Cumplidos)
+                    totalTwistersPlayed += (data.twistersPlayed || 0);
+                    totalHoursPlayed += (data.hoursPlayed || 0.0);
+                    if (data.goalCompliance) daysComplied++;
+                    
+                    // Lógica de horas reales para el gráfico (separando por Plan vs Real)
+                    const plan = dailyPlans[dayName];
+                    const dailyTotalPlanned = parseFloat(plan.studyTime) + parseFloat(plan.grindTime);
+
+                    if (dailyTotalPlanned > 0) {
+                        const studyRatio = parseFloat(plan.studyTime) / dailyTotalPlanned;
+                        const grindRatio = parseFloat(plan.grindTime) / dailyTotalPlanned;
+                        studyActual += (data.hoursPlayed || 0.0) * studyRatio; 
+                        grindActual += (data.hoursPlayed || 0.0) * grindRatio;
+                    } else {
+                        // Si no hay tiempo planificado, se asume que todo el tiempo registrado es "Grind" por defecto
+                        grindActual += (data.hoursPlayed || 0.0); 
+                    }
+                    
+                    // Agregación para Gráfico de Micro-Disciplina
+                    const completion = data.taskCompletion || {};
+                    
+                    // Contar las tareas totales y completadas
+                    dailyPlans[dayName].schedule.forEach(task => {
+                        if (task.category === 'MINDSET') {
+                            mindTotal++;
+                            if (completion[task.id]) mindCompleted++;
+                        } else if (task.category === 'FITNESS') {
+                            fitTotal++;
+                            if (completion[task.id]) fitCompleted++;
+                        } else if (task.category === 'TRABAJO') {
+                            workTotal++;
+                            if (completion[task.id]) workCompleted++;
+                        }
+                    });
+                }
+            });
+            
+            // Actualizar KPIs en el Dashboard
+            const twisterCompliance = totalTwisterGoal > 0 ? (totalTwistersPlayed / totalTwisterGoal) * 100 : 0;
+            const mindPercent = mindTotal > 0 ? (mindCompleted / mindTotal) * 100 : 0;
+
+            document.getElementById('kpi-twister-goal').textContent = totalTwisterGoal.toLocaleString();
+            document.getElementById('kpi-twister-actual').textContent = totalTwistersPlayed.toLocaleString();
+            document.getElementById('kpi-twister-compliance').textContent = `${twisterCompliance.toFixed(1)}%`;
+            
+            document.getElementById('kpi-hours-actual').textContent = `${totalHoursPlayed.toFixed(1)}h`;
+            document.getElementById('kpi-hours-goal').textContent = totalHoursGoal.toFixed(1);
+
+            document.getElementById('kpi-mindset-compliance').textContent = `${mindPercent.toFixed(0)}%`;
+            document.getElementById('kpi-streak').textContent = `${daysComplied} Días`;
+
+
+            // Calcular porcentajes para el Gráfico de Micro-Disciplina
+            const fitPercent = fitTotal > 0 ? (fitCompleted / fitTotal) * 100 : 0;
+            const workPercent = workTotal > 0 ? (workCompleted / workTotal) * 100 : 0;
+
+            updateWeeklyComplianceChart(workPercent, fitPercent, mindPercent);
+            updateHoursComplianceChart(studyActual, grindActual);
+        }
+
+        // --- FUNCIONES Y CONSTANTES DE SOPORTE ---
+
+        const mentalEvaluationOptions = { 5: { state: 'NIVEL ALPHA (Óptimo)', detail: 'En la Zona. Descansado (7h+), 100% enfocado y paciente. Máximo EV.', risk: 'Nulo', action: '¡EJECUTAR! A-Game activo. Maximiza volumen.', color: 'bg-green-100 text-green-700 border-green-500' }, 4: { state: 'NIVEL BETA (Bueno)', detail: 'Ligeramente cansado, distracción menor. Concentración mantenible.', risk: 'Bajo', action: 'Juega, monitorea. Pausas estrictas.', color: 'bg-lime-100 text-lime-700 border-lime-500' }, 3: { state: 'NIVEL GAMMA (Aceptable)', detail: 'Fatiga evidente o factor externo. Concentración media.', risk: 'Moderado', action: 'PRECAUCIÓN. Reduce mesas. Stop-Loss emocional estricto.', color: 'bg-yellow-100 text-yellow-700 border-yellow-500' }, 2: { state: 'NIVEL DELTA (Riesgoso)', detail: 'Mal dormido (<6h), preocupación. Susceptible a Tilt.', risk: 'Alto', action: 'ALERTA ROJA. Revalúa. EVITA JUGAR, el costo es alto.', color: 'bg-orange-100 text-orange-700 border-orange-500' }, 1: { state: 'NIVEL OMEGA (Agotado)', detail: 'Rabioso, exhausto o problema personal. Cero objetividad.', risk: 'Máximo', action: 'MISIÓN CANCELADA. DÍA LIBRE. Es el +EV.', color: 'bg-red-100 text-red-700 border-red-500' } };
+        const WEEK_DAYS = ['LUNES', 'MARTES', 'MIÉRCOLES', 'JUEVES', 'VIERNES', 'SÁBADO', 'DOMINGO'];
+
+        function getDateKey(dayName) {
+            const today = new Date();
+            const dayOfWeek = today.getDay(); 
+            const dayMap = {'LUNES': 1, 'MARTES': 2, 'MIÉRCOLES': 3, 'JUEVES': 4, 'VIERNES': 5, 'SÁBADO': 6, 'DOMINGO': 0};
+            
+            const targetDay = dayMap[dayName];
+            if (typeof targetDay === 'undefined') return null;
+
+            const mondayIndex = 1;
+            let currentDayIndex = dayOfWeek === 0 ? 7 : dayOfWeek; 
+
+            let startOfWeek = new Date(today);
+            startOfWeek.setDate(today.getDate() - (currentDayIndex - mondayIndex)); 
+            startOfWeek.setHours(0, 0, 0, 0);
+
+            let targetDate = new Date(startOfWeek);
+            targetDate.setDate(startOfWeek.getDate() + (targetDay === 0 ? 6 : targetDay - 1));
+            
+            const yyyy = targetDate.getFullYear();
+            const mm = String(targetDate.getMonth() + 1).padStart(2, '0');
+            const dd = String(targetDate.getDate()).padStart(2, '0');
+            return `${yyyy}-${mm}-${dd}`;
+        }
+
+        function updateMentalGuidance(score) {
+            const display = document.getElementById('mental-guidance-display');
+            const scoreInt = parseInt(score, 10);
+            
+            if (!display) return; 
+
+            if (scoreInt >= 1 && scoreInt <= 5) {
+                const data = mentalEvaluationOptions[scoreInt];
+                display.className = `p-4 rounded-lg mt-3 border-2 shadow-inner ${data.color}`;
+                display.innerHTML = `<p class="font-bold text-lg mb-1">${scoreInt}: ${data.state}</p><p class="text-sm">Riesgo de Tilt: <span class="font-semibold">${data.risk}</span></p><p class="text-sm mt-1 border-t border-current pt-1">Protocolo: <span class="font-bold">${data.action}</span></p>`;
+            } else {
+                display.className = `p-4 rounded-lg mt-3 bg-gray-100 text-gray-500 border border-gray-200`;
+                display.innerHTML = `<p class="font-semibold">Selecciona tu nivel mental inicial (1-5) antes de empezar el Trabajo.</p>`;
+            }
+        }
+
+        function initializeCharts() {
+            updateHoursComplianceChart(0, 0); 
+            updateWeeklyComplianceChart(0, 0, 0); 
+        }
+
+        function updateHoursComplianceChart(studyActual, grindActual) {
+            const chartCanvas = document.getElementById('complianceChart');
+            if (!chartCanvas) return; 
+
+            if (complianceChart) {
+                complianceChart.data.datasets[1].data = [studyActual.toFixed(1), grindActual.toFixed(1)];
+                complianceChart.update();
+            } else {
+                const ctx1 = chartCanvas.getContext('2d');
+                complianceChart = new Chart(ctx1, {
+                    type: 'bar',
+                    data: {
+                        labels: ['Estudio', 'Grind/Trabajo'],
+                        datasets: [{ label: 'Planificado (Hrs)', data: [totalStudyPlanned, totalGrindPlanned], backgroundColor: 'rgba(14, 116, 144, 0.7)', borderColor: 'rgb(14, 116, 144)', borderWidth: 1 }, { label: 'Real (Hrs)', data: [studyActual.toFixed(1), grindActual.toFixed(1)], backgroundColor: 'rgba(249, 115, 22, 0.8)', borderColor: 'rgb(249, 115, 22)', borderWidth: 1 }]
+                    },
+                    options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, grid: { color: 'rgba(0, 0, 0, 0.1)' }, title: { display: true, text: 'Horas' } }, x: { grid: { display: false } } }, plugins: { legend: { position: 'top' }, title: { display: false } } }
+                });
+            }
+        }
+        
+        function updateWeeklyComplianceChart(workPercent, fitPercent, mindPercent) {
+            const data = [mindPercent.toFixed(1), fitPercent.toFixed(1), workPercent.toFixed(1)];
+            const chartCanvas = document.getElementById('weeklyComplianceChart');
+            if (!chartCanvas) return; 
+
+            if (weeklyComplianceChart) {
+                weeklyComplianceChart.data.datasets[0].data = data;
+                weeklyComplianceChart.update();
+            } else {
+                const ctx3 = chartCanvas.getContext('2d');
+                weeklyComplianceChart = new Chart(ctx3, {
+                    type: 'radar',
+                    data: {
+                        labels: ['MINDSET/Mental', 'FITNESS/Cuerpo', 'TRABAJO/Volumen'],
+                        datasets: [{
+                            label: 'Nivelación de Habilidad (%)',
+                            data: data,
+                            backgroundColor: 'rgba(6, 182, 212, 0.4)', 
+                            borderColor: '#06B6D4',
+                            pointBackgroundColor: '#F97316', 
+                            pointBorderColor: '#fff',
+                            pointHoverBackgroundColor: '#fff',
+                            pointHoverBorderColor: '#06B6D4',
+                            borderWidth: 2
+                        }]
+                    },
+                    options: { responsive: true, maintainAspectRatio: false, scales: { r: { angleLines: { color: 'rgba(0, 0, 0, 0.1)' }, grid: { color: 'rgba(0, 0, 0, 0.1)' }, suggestedMin: 0, suggestedMax: 100, pointLabels: { font: { size: 12, weight: 'bold' } }, ticks: { display: false } } }, plugins: { legend: { display: false }, tooltip: { callbacks: { label: (context) => `${context.label}: ${context.formattedValue}%` } } } }
+                });
+            }
+        }
+        
+        const dailyPlans = {
+            'LUNES': { emoji: '📚', focus: 'Estudio Ligero + Volumen Fuerte', studyTime: '2.0', grindTime: '6.0', twisterGoal: '240 - 300', keyFocus: 'Alto volumen. Entrenamiento físico (17:00).', schedule: [{ id: 't1', text: '💪 Despertar (7:00) & Pre-Entrenamiento', category: 'FITNESS' }, { id: 't2', text: '🧠 Estudio (2h) - Revisión de manos post-domingo.', category: 'TRABAJO' }, { id: 't3', text: '🚀 Grind Matinal (3h) - Alto volumen. Foco: Ejecución técnica.', category: 'TRABAJO' }, { id: 't4', text: '🥗 Almuerzo Principal & Desconexión (1h).', category: 'MISC' }, { id: 't5', text: '📊 Análisis (2.5h) - Revisión BBDD, filtrado de leaks.', category: 'TRABAJO' }, { id: 't6', text: '🏋️ Entrenamiento Físico (Día A) - Fuerza y Empuje.', category: 'FITNESS' }, { id: 't7', text: '🍽️ Cena Ligera (350 kcal).', category: 'MISC' }, { id: 't8', text: '🚀 Grind Nocturno (3h) - Objetivo de Twisters.', category: 'TRABAJO' }, { id: 't9', text: '😴 Cooldown Mental (23:00 - 7:00).', category: 'MINDSET' }] },
+            'MARTES': { emoji: '🧘‍♂️', focus: 'DÍA CERO: Recuperación Total', studyTime: '0.0', grindTime: '0.0', twisterGoal: '0', keyFocus: 'Máxima prioridad a la recuperación. CERO PÓKER.', schedule: [{ id: 't10', text: '🧘‍♂️ Despertar Natural - Sin alarma, hidratación.', category: 'FITNESS' }, { id: 't11', text: '🏃‍♂️ Actividad Ligera - Caminar o Yoga.', category: 'FITNESS' }, { id: 't12', text: '🔧 Tareas Personales - Gestiones, limpieza. Liberar la mente.', category: 'MISC' }, { id: 't13', text: '☀️ Ocio y Desconexión - Hobbies no competitivos. CERO pantallas de póker.', category: 'MINDSET' }, { id: 't14', text: '📚 Relajación Profunda - Lectura no póker.', category: 'MINDSET' }, { id: 't15', text: '😴 Dormir (8+ horas).', category: 'FITNESS' }] },
+            'MIÉRCOLES': { emoji: '🧠', focus: 'Estudio Crítico + Volumen Fuerte', studyTime: '2.5', grindTime: '6.0', twisterGoal: '240 - 300', keyFocus: 'Disciplina GTO. Mente fresca. Entrenamiento físico (17:00).', schedule: [{ id: 't16', text: '💪 Despertar (7:00) & Pre-Entrenamiento.', category: 'FITNESS' }, { id: 't17', text: '🧠 Estudio Crítico (2.5h) - Foco: Solvers Postflop HU.', category: 'TRABAJO' }, { id: 't18', text: '🚀 Grind Matinal (3h) - Disciplina GTO estricta.', category: 'TRABAJO' }, { id: 't19', text: '🥗 Almuerzo Principal & Pausa.', category: 'MISC' }, { id: 't20', text: '📊 Análisis (2.5h) - Implementación de exploits.', category: 'TRABAJO' }, { id: 't21', text: '🏋️ Entrenamiento Físico (Día B) - Tirón y Metabólico.', category: 'FITNESS' }, { id: 't22', text: '🍽️ Cena Ligera.', category: 'MISC' }, { id: 't23', text: '🚀 Grind Nocturno (3h) - Mantener A-Game.', category: 'TRABAJO' }, { id: 't24', text: '😴 Cooldown Mental.', category: 'MINDSET' }] },
+            'JUEVES': { emoji: '🔋', focus: 'Estudio Mental + Bajo Volumen', studyTime: '2.5', grindTime: '2.5', twisterGoal: '100 - 125', keyFocus: 'Bajo volumen. Descanso Largo de tarde para recargar.', schedule: [{ id: 't25', text: '💪 Despertar (7:00) & Rutina de activación.', category: 'FITNESS' }, { id: 't26', text: '🧠 Estudio Mental (2.5h) - Psicología de alto multiplicador.', category: 'MINDSET' }, { id: 't27', text: '🚀 Grind Matinal (2.5h) - Objetivo: 100 - 125 Twister. EV estable.', category: 'TRABAJO' }, { id: 't28', text: '🥗 Almuerzo Principal & Tareas personales.', category: 'MISC' }, { id: 't29', text: '🔧 Mantenimiento SW - Actualizar HUDs, copias de seguridad.', category: 'MISC' }, { id: 't30', text: '🔋 RECUPERACIÓN LARGA (4+ horas) - Carga total para el PICO EV.', category: 'FITNESS' }, { id: 't31', text: '😴 Dormir Temprano.', category: 'FITNESS' }] },
+            'VIERNES': { emoji: '💥', focus: 'PICO EV 1: MÁXIMO VOLUMEN NOCTURNO', studyTime: '1.5', grindTime: '8.5', twisterGoal: '367 - 452', keyFocus: 'CRÍTICO: MÁXIMO EV SEMANAL. Jugar al A-Game absoluto.', schedule: [{ id: 't32', text: '💪 Despertar (7:30) & Estiramiento.', category: 'FITNESS' }, { id: 't33', text: '🧠 Calentamiento (1.5h) - Revisión Preflop. Concentración.', category: 'MINDSET' }, { id: 't34', text: '🚀 Volumen Matinal (3h) - Ritmo constante.', category: 'TRABAJO' }, { id: 't35', text: '🥗 Almuerzo Principal.', category: 'MISC' }, { id: 't36', text: '🔋 RECUPERACIÓN / Siesta corta (45 min).', category: 'FITNESS' }, { id: 't37', text: '🍽️ Cena Pre-Grind (Comida energética).', category: 'MISC' }, { id: 't38', text: '💥 PICO NOCTURNO (5.5h) - A-Game absoluto. Meta de volumen.', category: 'TRABAJO' }, { id: 't39', text: '🧘‍♂️ Cooldown Mental - Descompresión.', category: 'MINDSET' }] },
+            'SÁBADO': { emoji: '🔥', focus: 'PICO EV 2: SESIÓN NOCTURNA CLAVE', studyTime: '1.5', grindTime: '9.0', twisterGoal: '390 - 480', keyFocus: 'SESIÓN CLAVE. Tráfico más blando. Dormir 8-9 horas.', schedule: [{ id: 't40', text: '😴 Despertar Tardío (9:00). Dormir 8-9 horas.', category: 'FITNESS' }, { id: 't41', text: '🧠 Calentamiento Mínimo (1.5h) - Revisión manos alto multiplicador.', category: 'MINDSET' }, { id: 't42', text: '🚀 Volumen Inicial (3h) - Ritmo constante.', category: 'TRABAJO' }, { id: 't43', text: '🥗 Almuerzo / Pausa Larga.', category: 'MISC' }, { id: 't44', text: '🔋 PAUSA LARGA / OCIO - Descanso mental.', category: 'FITNESS' }, { id: 't45', text: '🍽️ Cena Pre-Grind.', category: 'MISC' }, { id: 't46', text: '💥 PICO NOCTURNO 2 (6h) - Máximo foco.', category: 'TRABAJO' }, { id: 't47', text: '🧘‍♂️ Cooldown Largo.', category: 'MINDSET' }] },
+            'DOMINGO': { emoji: '🎯', focus: 'PICO EV 3: CIERRE DE SEMANA', studyTime: '1.5', grindTime: '8.5', twisterGoal: '382 - 467', keyFocus: 'CIERRE DE SEMANA. Análisis final de leaks (22:00 - 23:00).', schedule: [{ id: 't48', text: '😴 Despertar Tardío (10:00).', category: 'FITNESS' }, { id: 't49', text: '🧠 Preparación Mental (1.5h) - Rutina de activación completa.', category: 'MINDSET' }, { id: 't50', text: '🚀 Volumen de Día (4h) - Tráfico recreacional constante.', category: 'TRABAJO' }, { id: 't51', text: '🥗 Almuerzo / Pausa Larga - Comida principal.', category: 'MISC' }, { id: 't52', text: '💥 PICO FINAL (4.5h) - Último impulso de la semana.', category: 'TRABAJO' }, { id: 't53', text: '📊 Revisión Semanal (1h) - NO JUGAR. Análisis rápido de leaks.', category: 'TRABAJO' }, { id: 't54', text: '😴 Dormir.', category: 'FITNESS' }] }
+        };
+
+        function switchView(targetId) {
+            document.querySelectorAll('.content-view').forEach(view => {
+                view.classList.add('hidden');
+                view.classList.remove('active-view');
+            });
+            const targetView = document.getElementById(targetId);
+            if(targetView) {
+                targetView.classList.remove('hidden');
+                targetView.classList.add('active-view');
+            }
+
+
+            document.querySelectorAll('.nav-button').forEach(button => {
+                button.classList.remove('border-accent-orange', 'text-white');
+                button.classList.add('border-transparent', 'text-cyan-200', 'hover:border-cyan-500', 'hover:text-white');
+                if (button.getAttribute('data-target') === targetId) {
+                    button.classList.add('border-accent-orange', 'text-white');
+                    button.classList.remove('border-transparent', 'text-cyan-200', 'hover:border-cyan-500', 'hover:text-white');
+                }
+            });
+
+            if (targetId === 'resumen') {
+                if (!complianceChart) initializeCharts();
+                // updateDashboardKPIs se llama automáticamente por el listener de Firestore
+            } else if (targetId === 'diario') {
+                const today = new Date();
+                const todayIndex = today.getDay();
+                // DOMINGO = 0, LUNES = 1, ..., SABADO = 6. Para WEEK_DAYS (LUNES=0, ..., DOMINGO=6) necesitamos el índice correcto.
+                const todayName = WEEK_DAYS[todayIndex === 0 ? 6 : todayIndex - 1]; 
+                
+                // Muestra la planificación del día actual por defecto
+                showDailyPlan(todayName); 
+
+                const activeDayButton = document.querySelector(`.day-button[data-day="${todayName}"]`);
+                if(activeDayButton) {
+                    // Simular clic para activar el estilo del botón y cargar los datos
+                    activeDayButton.click(); 
+                }
+            }
+        }
+
+        function renderDailyTabs() {
+            const dayTabsContainer = document.getElementById('day-tabs');
+            if (!dayTabsContainer) return; 
+            
+            dayTabsContainer.innerHTML = ''; 
+            
+            const today = new Date();
+            const todayIndex = today.getDay();
+            const todayName = WEEK_DAYS[todayIndex === 0 ? 6 : todayIndex - 1]; 
+            
+            for (const day of WEEK_DAYS) {
+                const button = document.createElement('button');
+                button.textContent = `${dailyPlans[day].emoji} ${day}`;
+                
+                const isToday = (day === todayName);
+
+                button.className = `day-button py-2 px-4 rounded-full font-semibold transition duration-150 ease-in-out text-xs sm:text-sm shadow-md ${isToday ? 'bg-accent-orange text-white shadow-lg shadow-orange-300' : 'bg-gray-200 text-cyan-700 hover:bg-gray-300'}`;
+                button.setAttribute('data-day', day);
+                // La función showDailyPlan ahora maneja la carga de datos
+                button.onclick = () => showDailyPlan(day);
+                dayTabsContainer.appendChild(button);
+            }
+        }
+
+        function showDailyPlan(day) {
+            // Establecer el día activo globalmente
+            activeDay = day; 
+
+            const plan = dailyPlans[day];
+            const detailsContainer = document.getElementById('daily-plan-details');
+            if (!detailsContainer) return; 
+
+            document.querySelectorAll('.day-button').forEach(btn => {
+                btn.classList.remove('bg-accent-orange', 'text-white', 'shadow-lg', 'shadow-orange-300');
+                btn.classList.add('bg-gray-200', 'text-cyan-700', 'hover:bg-gray-300');
+            });
+            const activeDayButton = document.querySelector(`.day-button[data-day="${day}"]`);
+            if(activeDayButton) {
+                activeDayButton.classList.add('bg-accent-orange', 'text-white', 'shadow-lg', 'shadow-orange-300');
+                activeDayButton.classList.remove('bg-gray-200', 'text-cyan-700', 'hover:bg-gray-300');
+            }
+
+            
+            // Renderizar la lista de tareas (esto garantiza que los IDs y los onchange estén correctos para el día)
+            let scheduleListHTML = plan.schedule.map(task => `
+                <li class="py-3 flex items-start border-b border-gray-100">
+                    <input 
+                        type="checkbox" 
+                        id="${task.id}" 
+                        data-day="${day}"
+                        onchange="window.saveSingleTask('${day}', '${task.id}', this.checked)"
+                        class="task-checkbox mt-1 h-5 w-5 text-accent-orange border-gray-300 rounded focus:ring-accent-orange"
+                    >
+                    <label for="${task.id}" class="task-label ml-3 block text-base font-medium text-gray-700 leading-snug transition-all">
+                        ${task.text} 
+                        <span class="text-xs font-semibold text-gray-400">(${task.category})</span>
+                    </label>
+                </li>
+            `).join('');
+
+
+            detailsContainer.innerHTML = `
+                <h3 class="text-3xl font-bold text-cyan-700 mb-4 flex items-center gap-3">
+                    <span class="text-4xl">${plan.emoji}</span> ${day}: ${plan.focus}
+                </h3>
+                
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6 text-center bg-gray-50 p-4 rounded-xl border border-gray-200">
+                    <div class="p-3 bg-white rounded-lg border-l-4 border-primary-cian card-shadow">
+                        <p class="text-xs font-bold text-gray-500">Estudio Planificado</p>
+                        <p class="text-2xl font-extrabold text-cyan-800">${plan.studyTime}h</p>
+                    </div>
+                    <div class="p-3 bg-white rounded-lg border-l-4 border-accent-orange card-shadow">
+                        <p class="text-xs font-bold text-gray-500">Trabajo Planificado</p>
+                        <p class="text-2xl font-extrabold text-cyan-800">${plan.grindTime}h</p>
+                    </div>
+                    <div class="p-3 bg-white rounded-lg border-l-4 border-green-500 card-shadow">
+                        <p class="text-xs font-bold text-gray-500">Meta Volumen</p>
+                        <p class="text-2xl font-extrabold text-cyan-800">${plan.twisterGoal}</p>
+                    </div>
+                </div>
+
+                <p class="text-xl font-bold text-gray-700 mb-4 p-3 bg-cyan-100 rounded-lg">
+                    <span class="font-semibold text-base text-cyan-700">OBJETIVO:</span> <span class="text-accent-orange">${plan.keyFocus}</span>
+                </p>
+
+                <!-- Formulario de Registro Diario -->
+                <div class="mt-8 p-6 bg-gray-50 rounded-xl border border-gray-200 card-shadow">
+                    <h4 class="text-2xl font-bold text-cyan-700 mb-4 flex justify-between items-center border-b border-gray-200 pb-2">
+                        PANEL DE CONTROL DE VUELO
+                        <span id="goal-compliance-text" class="font-semibold text-sm text-gray-400">SIN DATOS</span>
+                    </h4>
+                    
+                    <form id="daily-log-form" onsubmit="event.preventDefault(); window.saveDailyLogWrapper('${day}');">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                            <div>
+                                <label for="input-twisters" class="block text-sm font-semibold text-gray-600">Volumen Realizado</label>
+                                <input type="number" id="input-twisters" min="0" required class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-cian focus:ring-primary-cian p-2 border bg-white text-gray-800">
+                            </div>
+                            <div>
+                                <label for="input-hours" class="block text-sm font-semibold text-gray-600">Horas de Trabajo (Real)</label>
+                                <input type="number" id="input-hours" step="0.5" min="0" required class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-cian focus:ring-primary-cian p-2 border bg-white text-gray-800">
+                            </div>
+                        </div>
+
+                        <!-- EVALUACIÓN MENTAL -->
+                        <div class="mb-4">
+                            <label for="input-mental-score" class="block text-sm font-semibold text-primary-cian">1. Nivel de Concentración (1-5)</label>
+                            <select id="input-mental-score" onchange="window.updateMentalGuidance(this.value)" required class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-cian focus:ring-primary-cian p-2 border bg-white text-gray-800">
+                                <option value="" disabled selected>-- Clasificación de Estado Inicial --</option>
+                                <option value="5">5 - NIVEL ALPHA (Óptimo)</option>
+                                <option value="4">4 - NIVEL BETA (Bueno)</option>
+                                <option value="3">3 - NIVEL GAMMA (Aceptable)</option>
+                                <option value="2">2 - NIVEL DELTA (Riesgoso)</option>
+                                <option value="1">1 - NIVEL OMEGA (Agotado)</option>
+                            </select>
+                            <div id="mental-guidance-display" class="p-4 rounded-lg mt-3 bg-gray-100 text-gray-500 border border-gray-200">
+                                <p class="font-semibold">Selecciona tu nivel mental inicial (1-5).</p>
+                            </div>
+                        </div>
+                        <!-- FIN EVALUACIÓN MENTAL -->
+
+                        <div class="flex flex-col sm:flex-row items-center justify-between mt-6 gap-4">
+                            <div class="flex items-center">
+                                <input id="input-compliance" type="checkbox" class="h-5 w-5 text-accent-orange border-gray-400 rounded focus:ring-accent-orange">
+                                <label for="input-compliance" class="ml-2 block text-sm font-bold text-gray-700">Misión Principal **Cumplida**?</label>
+                            </div>
+                            <button type="submit" class="inline-flex justify-center py-2 px-4 border border-transparent shadow-xl text-sm font-bold rounded-full text-white bg-accent-orange hover:bg-orange-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-accent-orange transition-colors transform hover:scale-[1.05] w-full sm:w-auto">
+                                REPORTAR BITÁCORA
+                            </button>
+                        </div>
+                        <div id="save-status" class="mt-4 text-center font-bold hidden"></div>
+                    </form>
+                </div>
+
+                <div class="mt-8 bg-card p-6 rounded-xl card-shadow border border-gray-100">
+                    <h4 class="text-xl font-bold mb-4 text-cyan-700 border-b pb-2 border-gray-200">PROTOCOLO DE TAREAS (Micro-Disciplina)</h4>
+                    <ul id="schedule-list" class="text-sm text-gray-700 divide-y divide-gray-200">
+                        ${scheduleListHTML}
+                    </ul>
+                </div>
+            `;
+            
+            // Cargar los datos específicos de este día DENTRO de la nueva estructura
+            loadDailyLog(day);
+        }
+
+        // Exponer funciones necesarias globalmente para el HTML (onclick, onchange)
+        window.saveDailyLogWrapper = saveDailyLog; 
+        window.saveSingleTask = saveSingleTask;
+        window.updateMentalGuidance = updateMentalGuidance;
+        window.clearLoaderTimeout = clearLoaderTimeout;
+
+        // Iniciar la aplicación inmediatamente (IIFE)
+        (function() {
+            console.log("[LIFECYCLE] Inicio de ejecución del script (IIFE).");
+            
+            // Inicializar Firebase
+            initializeFirebase();
+
+            // Configurar los listeners de UI cuando el DOM esté cargado (usando un evento más seguro que onload)
+            document.addEventListener('DOMContentLoaded', () => {
+                console.log("[LIFECYCLE] DOMContentLoaded. Iniciando renderizado de UI.");
+                renderDailyTabs();
+                initializeCharts(); 
+                switchView('resumen'); 
+                
+                // Event listener para la navegación
+                const mainNav = document.getElementById('main-nav');
+                    if (mainNav) {
+                        mainNav.addEventListener('click', (e) => {
+                            if (e.target.tagName === 'BUTTON') {
+                                switchView(e.target.getAttribute('data-target'));
+                            }
+                        });
+                    }
+            });
+
+        })();
+
+    </script>
+
+</body>
+</html>
